@@ -49,6 +49,9 @@ export default function LoginScreen() {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: {
+            emailRedirectTo: window.location.origin,
+          },
         });
         if (authError) throw authError;
         if (!data.session) {
