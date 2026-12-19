@@ -8,7 +8,9 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { dataService } from './lib/dataService';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { getTodayISO, getDefaultMealSlot, formatINR } from './lib/helpers';
+import LoginScreen from './components/LoginScreen';
 import OrdersTab from './components/OrdersTab';
 import CustomersTab from './components/CustomersTab';
 import PaymentsTab from './components/PaymentsTab';
@@ -21,6 +23,9 @@ import {
 } from './components/Modals';
 
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+
   const [activeTab, setActiveTab] = useState('orders');
   const [dateISO, setDateISO] = useState(getTodayISO);
   const [mealSlot, setMealSlot] = useState(getDefaultMealSlot);
@@ -45,7 +50,23 @@ export default function App() {
     setTimeout(() => setToast((curr) => (curr === msg ? '' : curr)), 2400);
   }, []);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session || null);
+      setAuthReady(true);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession || null);
+      setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
   const loadData = useCallback(async () => {
+    if (isSupabaseConfigured && !session) return;
     setLoading(true);
     setError('');
     try {
@@ -60,11 +81,16 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
+    if (!authReady) return;
+    if (isSupabaseConfigured && !session) {
+      setLoading(false);
+      return;
+    }
     loadData();
-  }, [loadData]);
+  }, [authReady, session, loadData]);
 
   // Compute live khata balance per customer (Total Delivered - Total Paid)
   const balancesByCustomer = useMemo(() => {
@@ -230,6 +256,26 @@ export default function App() {
       showToast('Sample data cleared');
     }
   };
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setCustomers([]);
+    setOrders([]);
+    setPayments([]);
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-stone-100 flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-orange-600 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !session) {
+    return <LoginScreen />;
+  }
 
   return (
     <div className="min-h-screen bg-stone-100 flex justify-center">
@@ -431,7 +477,9 @@ export default function App() {
           <SettingsModal
             settings={settings}
             isLive={dataService.isLive}
+            userEmail={session?.user?.email}
             onSave={handleSaveSettings}
+            onSignOut={handleSignOut}
             onClearDemo={handleClearDemo}
             onClose={() => setSettingsOpen(false)}
           />

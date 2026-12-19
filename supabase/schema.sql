@@ -70,8 +70,7 @@ create index if not exists idx_payments_date on public.payments (payment_date de
 
 -- ============================================================
 -- Row Level Security (RLS)
--- Phase 1: Open to anon key for quick single-family setup.
--- When you add Supabase Auth login later, replace `using (true)` with `using (auth.role() = 'authenticated')`.
+-- Locked to signed-in (authenticated) owner/family accounts only.
 -- ============================================================
 alter table public.app_settings enable row level security;
 alter table public.customers enable row level security;
@@ -79,13 +78,26 @@ alter table public.orders enable row level security;
 alter table public.payments enable row level security;
 
 drop policy if exists "allow_all_settings" on public.app_settings;
-create policy "allow_all_settings" on public.app_settings for all using (true) with check (true);
-
 drop policy if exists "allow_all_customers" on public.customers;
-create policy "allow_all_customers" on public.customers for all using (true) with check (true);
-
 drop policy if exists "allow_all_orders" on public.orders;
-create policy "allow_all_orders" on public.orders for all using (true) with check (true);
-
 drop policy if exists "allow_all_payments" on public.payments;
-create policy "allow_all_payments" on public.payments for all using (true) with check (true);
+
+drop policy if exists "auth_only_settings" on public.app_settings;
+create policy "auth_only_settings" on public.app_settings for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "auth_only_customers" on public.customers;
+create policy "auth_only_customers" on public.customers for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "auth_only_orders" on public.orders;
+create policy "auth_only_orders" on public.orders for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "auth_only_payments" on public.payments;
+create policy "auth_only_payments" on public.payments for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');

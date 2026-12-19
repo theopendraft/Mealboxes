@@ -706,7 +706,7 @@ export function PaymentModal({ customer, balanceDue, onSave, onClose }) {
   );
 }
 
-export function SettingsModal({ settings, isLive, onSave, onClearDemo, onClose }) {
+export function SettingsModal({ settings, isLive, userEmail, onSave, onSignOut, onClearDemo, onClose }) {
   const [form, setForm] = useState({
     business_name: settings?.business_name || 'Home Tiffin Service',
     owner_phone: settings?.owner_phone || '',
@@ -814,6 +814,25 @@ export function SettingsModal({ settings, isLive, onSave, onClearDemo, onClose }
         >
           {saving ? 'Saving...' : 'Save Settings'}
         </button>
+
+        {isLive && onSignOut && (
+          <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-stone-400">Signed in as</p>
+              <p className="text-xs font-bold text-stone-700 truncate">{userEmail}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onSignOut();
+                onClose();
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 shrink-0"
+            >
+              Sign Out
+            </button>
+          </div>
+        )}
 
         {!isLive && onClearDemo && (
           <div className="pt-3 border-t border-stone-100">
