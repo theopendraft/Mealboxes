@@ -177,6 +177,24 @@ function createSeedData() {
         created_at: new Date().toISOString(),
       },
     ],
+    expenses: [
+      {
+        id: createId(),
+        category: 'vegetables',
+        amount: 160,
+        expense_date: yesterday,
+        note: 'Morning mandi sabji',
+        created_at: new Date().toISOString(),
+      },
+      {
+        id: createId(),
+        category: 'groceries',
+        amount: 240,
+        expense_date: twoDaysAgo,
+        note: 'Atta, daal & oil',
+        created_at: new Date().toISOString(),
+      },
+    ],
   };
 }
 
@@ -203,19 +221,23 @@ export const dataService = {
 
   async loadAll() {
     if (!isSupabaseConfigured) {
-      return readLocal();
+      const local = readLocal();
+      return { ...local, expenses: local.expenses || [] };
     }
 
-    const [settingsRes, customersRes, ordersRes, paymentsRes] = await Promise.all([
+    const [settingsRes, customersRes, ordersRes, paymentsRes, expensesRes] = await Promise.all([
       supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('customers').select('*').order('name', { ascending: true }),
       supabase.from('orders').select('*').order('order_date', { ascending: false }),
       supabase.from('payments').select('*').order('payment_date', { ascending: false }),
+      supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
     ]);
 
     if (customersRes.error) throw customersRes.error;
     if (ordersRes.error) throw ordersRes.error;
     if (paymentsRes.error) throw paymentsRes.error;
+    // Gracefully handle expenses table not migrated yet so app never crashes
+    const expensesData = expensesRes.error ? [] : (expensesRes.data || []);
 
     return {
       settings: settingsRes.data || {
@@ -243,6 +265,11 @@ export const dataService = {
         ...p,
         amount: Number(p.amount),
       })),
+      expenses: expensesData.map((e) => ({
+        ...e,
+        amount: Number(e.amount),
+      })),
+      expensesReady: !expensesRes.error,
     };
   },
 
@@ -429,6 +456,39 @@ export const dataService = {
     if (error) throw error;
   },
 
+  async createExpense(input) {
+    const record = {
+      category: input.category || 'vegetables',
+      amount: Number(input.amount),
+      expense_date: input.expense_date || getTodayISO(),
+      note: (input.note || '').trim(),
+    };
+
+    if (!isSupabaseConfigured) {
+      const db = readLocal();
+      const created = { id: createId(), ...record, created_at: new Date().toISOString() };
+      db.expenses = [created, ...(db.expenses || [])];
+      writeLocal(db);
+      return created;
+    }
+
+    const { data, error } = await supabase.from('expenses').insert(record).select().single();
+    if (error) throw error;
+    return { ...data, amount: Number(data.amount) };
+  },
+
+  async deleteExpense(id) {
+    if (!isSupabaseConfigured) {
+      const db = readLocal();
+      db.expenses = (db.expenses || []).filter((e) => e.id !== id);
+      writeLocal(db);
+      return;
+    }
+
+    const { error } = await supabase.from('expenses').delete().eq('id', id);
+    if (error) throw error;
+  },
+
   clearLocalDemoData() {
     if (isSupabaseConfigured) return;
     const empty = {
@@ -436,6 +496,7 @@ export const dataService = {
       customers: [],
       orders: [],
       payments: [],
+      expenses: [],
     };
     writeLocal(empty);
     return empty;

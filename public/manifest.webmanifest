@@ -1,0 +1,17 @@
+{
+  "name": "Tiffin Khata",
+  "short_name": "Tiffin Khata",
+  "description": "Simple mobile manager for tiffin orders, customers, payments, and profit.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#ea580c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

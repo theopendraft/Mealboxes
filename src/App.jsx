@@ -3,6 +3,7 @@ import {
   UtensilsCrossed,
   Users,
   IndianRupee,
+  Wallet,
   Settings,
   Database,
   RefreshCw,
@@ -14,11 +15,14 @@ import LoginScreen from './components/LoginScreen';
 import OrdersTab from './components/OrdersTab';
 import CustomersTab from './components/CustomersTab';
 import PaymentsTab from './components/PaymentsTab';
+import ExpensesTab from './components/ExpensesTab';
+import CustomerHistoryDrawer from './components/CustomerHistoryDrawer';
 import {
   CustomerModal,
   QuickOrderModal,
   OrderExtraModal,
   PaymentModal,
+  ExpenseModal,
   SettingsModal,
 } from './components/Modals';
 
@@ -34,15 +38,19 @@ export default function App() {
   const [customers, setCustomers] = useState([]);
   const [orders, setOrders] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [expensesReady, setExpensesReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
   // Modal state
   const [customerModal, setCustomerModal] = useState(null); // null | { customer }
+  const [historyCustomerId, setHistoryCustomerId] = useState(null);
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
   const [extraModal, setExtraModal] = useState(null); // null | { customer, order }
   const [paymentModal, setPaymentModal] = useState(null); // null | { customer, balanceDue }
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const showToast = useCallback((msg) => {
@@ -75,6 +83,8 @@ export default function App() {
       setCustomers(data.customers);
       setOrders(data.orders);
       setPayments(data.payments);
+      setExpenses(data.expenses || []);
+      setExpensesReady(data.expensesReady !== false);
     } catch (err) {
       console.error(err);
       setError(err.message || 'Could not load data from Supabase. Check your .env & schema.');
@@ -241,6 +251,31 @@ export default function App() {
     showToast('Payment removed');
   };
 
+  const handleDeleteOrder = async (order) => {
+    if (!window.confirm(`Remove this ${order.meal_slot} meal entry?`)) return;
+    await dataService.deleteOrder(order.id);
+    setOrders((prev) => prev.filter((o) => o.id !== order.id));
+    showToast('Meal entry removed');
+  };
+
+  const handleAddExpense = async (payload) => {
+    try {
+      const saved = await dataService.createExpense(payload);
+      setExpenses((prev) => [saved, ...prev]);
+      showToast(`✓ Added expense (${formatINR(saved.amount)})`);
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+      throw err;
+    }
+  };
+
+  const handleDeleteExpense = async (expense) => {
+    if (!window.confirm(`Remove expense of ${formatINR(expense.amount)}?`)) return;
+    await dataService.deleteExpense(expense.id);
+    setExpenses((prev) => prev.filter((e) => e.id !== expense.id));
+    showToast('Expense removed');
+  };
+
   const handleSaveSettings = async (patch) => {
     const saved = await dataService.saveSettings(patch);
     setSettings(saved);
@@ -253,6 +288,7 @@ export default function App() {
       setCustomers([]);
       setOrders([]);
       setPayments([]);
+      setExpenses([]);
       showToast('Sample data cleared');
     }
   };
@@ -263,7 +299,13 @@ export default function App() {
     setCustomers([]);
     setOrders([]);
     setPayments([]);
+    setExpenses([]);
   };
+
+  const historyCustomer = useMemo(
+    () => customers.find((c) => c.id === historyCustomerId) || null,
+    [customers, historyCustomerId]
+  );
 
   if (!authReady) {
     return (
@@ -366,6 +408,7 @@ export default function App() {
                   settings={settings}
                   onAddCustomer={() => setCustomerModal({ customer: null })}
                   onEditCustomer={(customer) => setCustomerModal({ customer })}
+                  onOpenHistory={(customer) => setHistoryCustomerId(customer.id)}
                   onAdjustDabba={handleAdjustDabba}
                   onTogglePause={handleTogglePause}
                 />
@@ -384,17 +427,28 @@ export default function App() {
                   onDeletePayment={handleDeletePayment}
                 />
               )}
+
+              {activeTab === 'expenses' && (
+                <ExpensesTab
+                  orders={orders}
+                  expenses={expenses}
+                  expensesReady={expensesReady}
+                  onAddExpense={() => setExpenseModalOpen(true)}
+                  onDeleteExpense={handleDeleteExpense}
+                />
+              )}
             </>
           )}
         </main>
 
-        {/* Bottom 3-Tab Navigation */}
+        {/* Bottom 4-Tab Navigation */}
         <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg bg-white/95 backdrop-blur-md border-t border-stone-200/80 z-30 safe-bottom">
-          <div className="grid grid-cols-3 h-16">
+          <div className="grid grid-cols-4 h-16">
             {[
               { id: 'orders', label: 'Orders', icon: UtensilsCrossed },
               { id: 'customers', label: 'Customers', icon: Users },
               { id: 'payments', label: 'Payments', icon: IndianRupee, badge: totalPendingCount },
+              { id: 'expenses', label: 'Profit', icon: Wallet },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -470,6 +524,30 @@ export default function App() {
             balanceDue={paymentModal.balanceDue}
             onSave={handleRecordPayment}
             onClose={() => setPaymentModal(null)}
+          />
+        )}
+
+        {expenseModalOpen && (
+          <ExpenseModal
+            onSave={handleAddExpense}
+            onClose={() => setExpenseModalOpen(false)}
+          />
+        )}
+
+        {historyCustomer && (
+          <CustomerHistoryDrawer
+            customer={historyCustomer}
+            stats={balancesByCustomer[historyCustomer.id]}
+            orders={orders}
+            payments={payments}
+            settings={settings}
+            onClose={() => setHistoryCustomerId(null)}
+            onEdit={(customer) => setCustomerModal({ customer })}
+            onReceivePayment={(customer, balanceDue) =>
+              setPaymentModal({ customer, balanceDue })
+            }
+            onDeleteOrder={handleDeleteOrder}
+            onDeletePayment={handleDeletePayment}
           />
         )}
 

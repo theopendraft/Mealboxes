@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Plus, Phone, Package, Edit2, Minus, PauseCircle, PlayCircle } from 'lucide-react';
+import { Search, Plus, Phone, Package, Edit2, Minus, PauseCircle, PlayCircle, History } from 'lucide-react';
 import { formatINR } from '../lib/helpers';
 
 export default function CustomersTab({
@@ -8,6 +8,7 @@ export default function CustomersTab({
   settings,
   onAddCustomer,
   onEditCustomer,
+  onOpenHistory,
   onAdjustDabba,
   onTogglePause,
 }) {
@@ -197,6 +198,14 @@ export default function CustomersTab({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenHistory(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-orange-50 text-orange-700 hover:bg-orange-100"
+                    >
+                      <History className="w-3.5 h-3.5" />
+                      History
+                    </button>
                     <button
                       type="button"
                       onClick={() => onTogglePause(c)}

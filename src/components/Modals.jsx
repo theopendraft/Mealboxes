@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Minus } from 'lucide-react';
 import { formatINR, getTodayISO } from '../lib/helpers';
+import { EXPENSE_CATEGORIES } from './ExpensesTab';
 
 function ModalShell({ title, subtitle, onClose, children }) {
   return (
@@ -848,6 +849,107 @@ export function SettingsModal({ settings, isLive, userEmail, onSave, onSignOut, 
             </button>
           </div>
         )}
+      </form>
+    </ModalShell>
+  );
+}
+
+export function ExpenseModal({ onSave, onClose }) {
+  const [category, setCategory] = useState('vegetables');
+  const [amount, setAmount] = useState('');
+  const [expenseDate, setExpenseDate] = useState(getTodayISO());
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!Number(amount) || Number(amount) <= 0) return;
+    setSaving(true);
+    try {
+      await onSave({
+        category,
+        amount: Number(amount),
+        expense_date: expenseDate,
+        note: note.trim(),
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ModalShell
+      title="Add Daily Expense"
+      subtitle="Track veggies, groceries, gas, or delivery spend"
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-semibold text-stone-600 mb-1.5">Category</label>
+          <div className="grid grid-cols-3 gap-2">
+            {EXPENSE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategory(cat.id)}
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition flex flex-col items-center gap-1 ${
+                  category === cat.id
+                    ? 'bg-orange-50 border-orange-500 text-orange-800'
+                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                <span className="text-base">{cat.emoji}</span>
+                <span>{cat.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Amount (₹) *</label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              required
+              autoFocus
+              placeholder="e.g. 250"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-base font-bold focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Date</label>
+            <input
+              type="date"
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-stone-600 mb-1">Note (optional)</label>
+          <input
+            type="text"
+            placeholder="e.g. Morning mandi sabji, 10kg atta"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full py-3.5 rounded-xl text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 active:scale-[0.99] transition disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : `Save Expense · ${formatINR(amount || 0)}`}
+        </button>
       </form>
     </ModalShell>
   );
