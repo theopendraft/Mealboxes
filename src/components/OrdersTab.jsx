@@ -10,9 +10,10 @@ import {
   Sun,
   Moon,
   Clock,
+  Calendar,
   IndianRupee,
 } from 'lucide-react';
-import { formatINR, formatReadableDate, shiftDateISO } from '../lib/helpers';
+import { formatINR, formatReadableDate, formatTime12h, shiftDateISO } from '../lib/helpers';
 
 export default function OrdersTab({
   dateISO,
@@ -94,7 +95,7 @@ export default function OrdersTab({
     <div className="space-y-4">
       {/* Date + Meal Slot Bar */}
       <div className="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onChangeDate(shiftDateISO(dateISO, -1))}
@@ -103,7 +104,22 @@ export default function OrdersTab({
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <span className="text-sm font-extrabold text-stone-900">{formatReadableDate(dateISO)}</span>
+
+          <label className="relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-stone-50 border border-stone-200 hover:border-orange-400 cursor-pointer transition">
+            <Calendar className="w-4 h-4 text-orange-600 shrink-0" />
+            <span className="text-sm font-extrabold text-stone-900">
+              {formatReadableDate(dateISO)}
+            </span>
+            <input
+              type="date"
+              value={dateISO}
+              onChange={(e) => e.target.value && onChangeDate(e.target.value)}
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              aria-label="Pick date from calendar"
+            />
+          </label>
+
           <button
             type="button"
             onClick={() => onChangeDate(shiftDateISO(dateISO, 1))}
@@ -249,7 +265,7 @@ export default function OrdersTab({
                       {customer.preferred_time && (
                         <span className="inline-flex items-center gap-1 text-stone-600 font-semibold">
                           <Clock className="w-3 h-3 text-orange-500" />
-                          {customer.preferred_time}
+                          {formatTime12h(customer.preferred_time)}
                         </span>
                       )}
                       {order?.extra_note && (

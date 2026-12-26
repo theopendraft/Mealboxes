@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { X, Plus, Minus } from 'lucide-react';
-import { formatINR, getTodayISO } from '../lib/helpers';
+import { X, Plus, Minus, Clock } from 'lucide-react';
+import { formatINR, getTodayISO, formatTime12h, normalizeToTime24 } from '../lib/helpers';
 import { EXPENSE_CATEGORIES } from './ExpensesTab';
 
 function ModalShell({ title, subtitle, onClose, children }) {
@@ -42,7 +42,7 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
     billing_type: customer?.billing_type || 'weekly',
     meal_rate: customer?.meal_rate ?? defaultRate,
     default_tiffins: customer?.default_tiffins ?? 1,
-    preferred_time: customer?.preferred_time || '',
+    preferred_time: normalizeToTime24(customer?.preferred_time || ''),
     opening_balance: customer?.opening_balance ?? 0,
     takes_lunch: customer?.takes_lunch ?? true,
     takes_dinner: customer?.takes_dinner ?? false,
@@ -99,14 +99,34 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
           </div>
           <div>
             <label className="block text-xs font-semibold text-stone-600 mb-1">Preferred Time</label>
-            <input
-              type="text"
-              placeholder="e.g. 12:30 PM"
-              value={form.preferred_time}
-              onChange={(e) => setForm({ ...form, preferred_time: e.target.value })}
-              className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
-            />
+            <div className="relative">
+              <Clock className="w-4 h-4 text-orange-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="time"
+                value={form.preferred_time}
+                onChange={(e) => setForm({ ...form, preferred_time: e.target.value })}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                className="w-full rounded-xl border border-stone-200 pl-9 pr-2.5 py-2.5 text-sm bg-white cursor-pointer focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
+              />
+            </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 -mt-1.5">
+          {['12:30', '13:00', '13:30', '19:30', '20:00', '20:30'].map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setForm({ ...form, preferred_time: t })}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                form.preferred_time === t
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-orange-50 hover:text-orange-700'
+              }`}
+            >
+              {formatTime12h(t)}
+            </button>
+          ))}
         </div>
 
         <div>
@@ -743,7 +763,8 @@ export function PaymentModal({ customer, balanceDue, onSave, onClose }) {
               type="date"
               value={paymentDate}
               onChange={(e) => setPaymentDate(e.target.value)}
-              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm bg-white cursor-pointer focus:border-emerald-500 focus:outline-none"
             />
           </div>
           <div>
@@ -990,7 +1011,8 @@ export function ExpenseModal({ onSave, onClose }) {
               type="date"
               value={expenseDate}
               onChange={(e) => setExpenseDate(e.target.value)}
-              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm bg-white cursor-pointer focus:border-orange-500 focus:outline-none"
             />
           </div>
         </div>
@@ -1071,7 +1093,8 @@ export function PastOrderModal({ customer, onSave, onClose }) {
               required
               value={orderDate}
               onChange={(e) => setOrderDate(e.target.value)}
-              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm bg-white cursor-pointer focus:border-orange-500 focus:outline-none"
             />
           </div>
           <div>

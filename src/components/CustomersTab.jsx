@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Search, Plus, Clock, ChevronRight } from 'lucide-react';
-import { formatINR } from '../lib/helpers';
+import { formatINR, formatTime12h } from '../lib/helpers';
 
 export default function CustomersTab({
   customers,
@@ -129,7 +129,7 @@ export default function CustomersTab({
                     {c.preferred_time && (
                       <span className="inline-flex items-center gap-1 text-stone-600 font-semibold">
                         <Clock className="w-3 h-3 text-orange-500" />
-                        {c.preferred_time}
+                        {formatTime12h(c.preferred_time)}
                       </span>
                     )}
                     <span>

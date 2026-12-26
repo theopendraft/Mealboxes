@@ -34,6 +34,31 @@ export function formatShortDate(isoDate) {
   return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+export function formatTime12h(timeStr) {
+  if (!timeStr) return '';
+  const match = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return timeStr; // already formatted like "12:30 PM"
+  let h = Number(match[1]);
+  const m = match[2];
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${suffix}`;
+}
+
+export function normalizeToTime24(timeStr) {
+  if (!timeStr) return '';
+  const s = String(timeStr).trim();
+  if (/^\d{2}:\d{2}$/.test(s)) return s;
+  const match = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return '';
+  let h = Number(match[1]);
+  const m = match[2];
+  const mer = match[3].toUpperCase();
+  if (mer === 'PM' && h < 12) h += 12;
+  if (mer === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${m}`;
+}
+
 export function formatINR(amount) {
   const num = Number(amount || 0);
   return `₹${num.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;

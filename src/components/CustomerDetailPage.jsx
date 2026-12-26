@@ -16,7 +16,7 @@ import {
   PlayCircle,
   CheckCircle2,
 } from 'lucide-react';
-import { formatINR, formatShortDate, buildWhatsAppDueUrl } from '../lib/helpers';
+import { formatINR, formatShortDate, formatTime12h, buildWhatsAppDueUrl } from '../lib/helpers';
 
 export default function CustomerDetailPage({
   customer,
@@ -132,7 +132,7 @@ export default function CustomerDetailPage({
               {customer.preferred_time && (
                 <span className="inline-flex items-center gap-1 text-stone-700 font-semibold">
                   <Clock className="w-3.5 h-3.5 text-orange-500" />
-                  {customer.preferred_time}
+                  {formatTime12h(customer.preferred_time)}
                 </span>
               )}
             </div>
