@@ -41,6 +41,9 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
     location: customer?.location || '',
     billing_type: customer?.billing_type || 'weekly',
     meal_rate: customer?.meal_rate ?? defaultRate,
+    default_tiffins: customer?.default_tiffins ?? 1,
+    preferred_time: customer?.preferred_time || '',
+    opening_balance: customer?.opening_balance ?? 0,
     takes_lunch: customer?.takes_lunch ?? true,
     takes_dinner: customer?.takes_dinner ?? false,
     status: customer?.status || 'active',
@@ -48,6 +51,8 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
     notes: customer?.notes || '',
   });
   const [saving, setSaving] = useState(false);
+
+  const perMealTotal = Math.max(1, Number(form.default_tiffins || 1)) * Number(form.meal_rate || 0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,8 +68,8 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
 
   return (
     <ModalShell
-      title={isEdit ? 'Edit Customer' : 'Add Customer'}
-      subtitle="Keep it simple — just what you need for daily tiffins & billing"
+      title={isEdit ? 'Edit Customer' : 'New Customer Profile'}
+      subtitle="Default tiffins & rate auto-fill in daily orders and Quick Order"
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -93,13 +98,12 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Rate / Tiffin (₹)</label>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Preferred Time</label>
             <input
-              type="number"
-              min="0"
-              required
-              value={form.meal_rate}
-              onChange={(e) => setForm({ ...form, meal_rate: e.target.value })}
+              type="text"
+              placeholder="e.g. 12:30 PM"
+              value={form.preferred_time}
+              onChange={(e) => setForm({ ...form, preferred_time: e.target.value })}
               className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
             />
           </div>
@@ -116,18 +120,70 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
           />
         </div>
 
+        {/* Default Tiffins + Rate / Tiffin */}
+        <div className="p-3.5 rounded-2xl bg-orange-50/60 border border-orange-200/80 space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-orange-900 mb-1">
+                Default Tiffins / Meal
+              </label>
+              <div className="flex items-center bg-white border border-orange-200 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({ ...form, default_tiffins: Math.max(1, Number(form.default_tiffins || 1) - 1) })
+                  }
+                  className="px-3 py-2 text-stone-600 hover:bg-stone-100"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="flex-1 text-center text-sm font-extrabold text-stone-900">
+                  {form.default_tiffins}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({ ...form, default_tiffins: Number(form.default_tiffins || 1) + 1 })
+                  }
+                  className="px-3 py-2 text-orange-600 hover:bg-orange-50"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-orange-900 mb-1">
+                Rate / Tiffin (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                value={form.meal_rate}
+                onChange={(e) => setForm({ ...form, meal_rate: e.target.value })}
+                className="w-full bg-white rounded-xl border border-orange-200 px-3 py-2 text-sm font-bold focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <p className="text-[11px] font-semibold text-orange-800">
+            Default meal bill: <strong>{form.default_tiffins} × {formatINR(form.meal_rate)} = {formatINR(perMealTotal)}</strong> (editable per day)
+          </p>
+        </div>
+
         <div>
-          <label className="block text-xs font-semibold text-stone-600 mb-1.5">Billing Type</label>
+          <label className="block text-xs font-semibold text-stone-600 mb-1.5">Customer Type</label>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { id: 'weekly', label: 'Weekly Regular' },
-              { id: 'per_meal', label: 'Pay Per Meal' },
+              { id: 'weekly', label: 'Regular (Weekly)' },
+              { id: 'per_meal', label: 'Occasional (Per Meal)' },
             ].map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setForm({ ...form, billing_type: opt.id })}
-                className={`py-2.5 px-3 rounded-xl text-sm font-semibold border transition ${
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition ${
                   form.billing_type === opt.id
                     ? 'bg-orange-50 border-orange-500 text-orange-700'
                     : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
@@ -169,6 +225,19 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
 
         <div className="grid grid-cols-2 gap-3">
           <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              Previous / Opening Due (₹)
+            </label>
+            <input
+              type="number"
+              min="0"
+              placeholder="0"
+              value={form.opening_balance}
+              onChange={(e) => setForm({ ...form, opening_balance: e.target.value })}
+              className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+          <div>
             <label className="block text-xs font-semibold text-stone-600 mb-1">Status</label>
             <select
               value={form.status}
@@ -178,16 +247,6 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
               <option value="active">Active</option>
               <option value="paused">Paused</option>
             </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Steel Dabbas Out</label>
-            <input
-              type="number"
-              min="0"
-              value={form.dabbas_out}
-              onChange={(e) => setForm({ ...form, dabbas_out: e.target.value })}
-              className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
-            />
           </div>
         </div>
 
@@ -217,7 +276,7 @@ export function CustomerModal({ customer, defaultRate = 80, onSave, onDelete, on
             disabled={saving}
             className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 active:scale-[0.99] transition disabled:opacity-50"
           >
-            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Customer'}
+            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Customer'}
           </button>
         </div>
       </form>
@@ -249,7 +308,10 @@ export function QuickOrderModal({
   useEffect(() => {
     if (mode === 'existing' && customerId) {
       const c = customers.find((x) => x.id === customerId);
-      if (c) setUnitPrice(c.meal_rate);
+      if (c) {
+        setUnitPrice(c.meal_rate);
+        setQuantity(Math.max(1, Number(c.default_tiffins || 1)));
+      }
     }
   }, [mode, customerId, customers]);
 
@@ -270,10 +332,11 @@ export function QuickOrderModal({
           location: newLocation.trim(),
           billing_type: 'per_meal',
           meal_rate: Number(unitPrice || defaultRate),
+          default_tiffins: Math.max(1, Number(quantity || 1)),
           takes_lunch: false,
           takes_dinner: false,
           status: 'active',
-          dabbas_out: 1,
+          dabbas_out: Math.max(1, Number(quantity || 1)),
         },
         order: {
           order_date: dateISO,
@@ -331,7 +394,7 @@ export function QuickOrderModal({
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} {c.location ? `(${c.location})` : ''} — {formatINR(c.meal_rate)}
+                  {c.name} {c.location ? `(${c.location})` : ''} — {c.default_tiffins || 1}×{formatINR(c.meal_rate)}
                 </option>
               ))}
             </select>
@@ -463,7 +526,7 @@ export function QuickOrderModal({
 }
 
 export function OrderExtraModal({ customer, order, mealSlot, dateISO, onSave, onClose }) {
-  const [quantity, setQuantity] = useState(order?.quantity || 1);
+  const [quantity, setQuantity] = useState(order?.quantity || customer.default_tiffins || 1);
   const [unitPrice, setUnitPrice] = useState(order?.unit_price ?? customer.meal_rate);
   const [extraAmount, setExtraAmount] = useState(order?.extra_amount || 0);
   const [extraNote, setExtraNote] = useState(order?.extra_note || '');
@@ -949,6 +1012,177 @@ export function ExpenseModal({ onSave, onClose }) {
           className="w-full py-3.5 rounded-xl text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 active:scale-[0.99] transition disabled:opacity-50"
         >
           {saving ? 'Saving...' : `Save Expense · ${formatINR(amount || 0)}`}
+        </button>
+      </form>
+    </ModalShell>
+  );
+}
+
+export function PastOrderModal({ customer, onSave, onClose }) {
+  const [orderDate, setOrderDate] = useState(getTodayISO());
+  const [mealSlot, setMealSlot] = useState('lunch');
+  const [quantity, setQuantity] = useState(Math.max(1, Number(customer.default_tiffins || 1)));
+  const [unitPrice, setUnitPrice] = useState(customer.meal_rate);
+  const [extraAmount, setExtraAmount] = useState(0);
+  const [extraNote, setExtraNote] = useState('');
+  const [paidNow, setPaidNow] = useState(false);
+  const [paymentMode, setPaymentMode] = useState('cash');
+  const [saving, setSaving] = useState(false);
+
+  const total = Number(quantity || 1) * Number(unitPrice || 0) + Number(extraAmount || 0);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        customer,
+        order: {
+          customer_id: customer.id,
+          order_date: orderDate,
+          meal_slot: mealSlot,
+          quantity: Number(quantity || 1),
+          unit_price: Number(unitPrice || 0),
+          extra_amount: Number(extraAmount || 0),
+          extra_note: extraNote.trim(),
+          status: 'delivered',
+        },
+        paidNow,
+        paymentMode,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ModalShell
+      title={`Add Order — ${customer.name}`}
+      subtitle="Add a past date or today's Lunch/Dinner directly to their register"
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Date *</label>
+            <input
+              type="date"
+              required
+              value={orderDate}
+              onChange={(e) => setOrderDate(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Meal Slot</label>
+            <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 rounded-xl">
+              {['lunch', 'dinner'].map((slot) => (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => setMealSlot(slot)}
+                  className={`py-1.5 rounded-lg text-xs font-bold capitalize transition ${
+                    mealSlot === slot ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-500'
+                  }`}
+                >
+                  {slot}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Tiffins</label>
+            <div className="flex items-center border border-stone-200 rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setQuantity(Math.max(1, Number(quantity) - 1))}
+                className="px-2.5 py-2.5 text-stone-600 hover:bg-stone-100"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className="flex-1 text-center text-sm font-bold">{quantity}</span>
+              <button
+                type="button"
+                onClick={() => setQuantity(Number(quantity) + 1)}
+                className="px-2.5 py-2.5 text-stone-600 hover:bg-stone-100"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Rate (₹)</label>
+            <input
+              type="number"
+              min="0"
+              value={unitPrice}
+              onChange={(e) => setUnitPrice(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Extra (₹)</label>
+            <input
+              type="number"
+              min="0"
+              value={extraAmount}
+              onChange={(e) => setExtraAmount(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <input
+          type="text"
+          placeholder="Extra note (optional, e.g. +2 roti)"
+          value={extraNote}
+          onChange={(e) => setExtraNote(e.target.value)}
+          className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+        />
+
+        <div className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-stone-700">Already paid?</span>
+            <button
+              type="button"
+              onClick={() => setPaidNow(!paidNow)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                paidNow ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-600'
+              }`}
+            >
+              {paidNow ? 'Yes — Paid' : 'No — Keep Unpaid'}
+            </button>
+          </div>
+          {paidNow && (
+            <div className="grid grid-cols-2 gap-2">
+              {['cash', 'upi'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPaymentMode(m)}
+                  className={`py-2 rounded-xl text-xs font-bold uppercase border ${
+                    paymentMode === m
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                      : 'bg-white border-stone-200 text-stone-500'
+                  }`}
+                >
+                  {m === 'cash' ? '💵 Cash' : '📱 UPI'}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full py-3.5 rounded-xl text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 transition disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : `Save Order · ${formatINR(total)}`}
         </button>
       </form>
     </ModalShell>

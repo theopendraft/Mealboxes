@@ -36,10 +36,13 @@ function createSeedData() {
         location: 'SBI Main Branch',
         billing_type: 'weekly',
         meal_rate: 80,
+        default_tiffins: 2,
+        preferred_time: '12:30 PM',
+        opening_balance: 320,
         takes_lunch: true,
         takes_dinner: true,
         status: 'active',
-        dabbas_out: 1,
+        dabbas_out: 2,
         notes: 'Stays Mon–Fri',
         created_at: new Date().toISOString(),
       },
@@ -50,6 +53,9 @@ function createSeedData() {
         location: 'Bank of Baroda',
         billing_type: 'weekly',
         meal_rate: 80,
+        default_tiffins: 1,
+        preferred_time: '1:00 PM',
+        opening_balance: 0,
         takes_lunch: true,
         takes_dinner: false,
         status: 'active',
@@ -64,10 +70,13 @@ function createSeedData() {
         location: 'Gupta Medical Store',
         billing_type: 'weekly',
         meal_rate: 80,
+        default_tiffins: 1,
+        preferred_time: '1:15 PM / 8:00 PM',
+        opening_balance: 160,
         takes_lunch: true,
         takes_dinner: true,
         status: 'active',
-        dabbas_out: 2,
+        dabbas_out: 1,
         notes: 'Shop worker',
         created_at: new Date().toISOString(),
       },
@@ -78,6 +87,9 @@ function createSeedData() {
         location: 'City Hospital Ward 2',
         billing_type: 'per_meal',
         meal_rate: 90,
+        default_tiffins: 1,
+        preferred_time: '7:30 PM',
+        opening_balance: 0,
         takes_lunch: false,
         takes_dinner: false,
         status: 'active',
@@ -252,6 +264,9 @@ export const dataService = {
       customers: (customersRes.data || []).map((c) => ({
         ...c,
         meal_rate: Number(c.meal_rate),
+        default_tiffins: Math.max(1, Number(c.default_tiffins || 1)),
+        preferred_time: c.preferred_time || '',
+        opening_balance: Math.max(0, Number(c.opening_balance || 0)),
         dabbas_out: Number(c.dabbas_out || 0),
       })),
       orders: (ordersRes.data || []).map((o) => ({
@@ -298,6 +313,9 @@ export const dataService = {
       location: (input.location || '').trim(),
       billing_type: input.billing_type || 'weekly',
       meal_rate: Number(input.meal_rate || 80),
+      default_tiffins: Math.max(1, Number(input.default_tiffins || 1)),
+      preferred_time: (input.preferred_time || '').trim(),
+      opening_balance: Math.max(0, Number(input.opening_balance || 0)),
       takes_lunch: Boolean(input.takes_lunch),
       takes_dinner: Boolean(input.takes_dinner),
       status: input.status || 'active',
@@ -315,13 +333,28 @@ export const dataService = {
 
     const { data, error } = await supabase.from('customers').insert(record).select().single();
     if (error) throw error;
-    return { ...data, meal_rate: Number(data.meal_rate), dabbas_out: Number(data.dabbas_out || 0) };
+    return {
+      ...data,
+      meal_rate: Number(data.meal_rate),
+      default_tiffins: Math.max(1, Number(data.default_tiffins || 1)),
+      preferred_time: data.preferred_time || '',
+      opening_balance: Math.max(0, Number(data.opening_balance || 0)),
+      dabbas_out: Number(data.dabbas_out || 0),
+    };
   },
 
   async updateCustomer(id, patch) {
     const cleanPatch = { ...patch };
     if (cleanPatch.meal_rate !== undefined) cleanPatch.meal_rate = Number(cleanPatch.meal_rate);
-    if (cleanPatch.dabbas_out !== undefined) cleanPatch.dabbas_out = Math.max(0, Number(cleanPatch.dabbas_out));
+    if (cleanPatch.default_tiffins !== undefined) {
+      cleanPatch.default_tiffins = Math.max(1, Number(cleanPatch.default_tiffins || 1));
+    }
+    if (cleanPatch.opening_balance !== undefined) {
+      cleanPatch.opening_balance = Math.max(0, Number(cleanPatch.opening_balance || 0));
+    }
+    if (cleanPatch.dabbas_out !== undefined) {
+      cleanPatch.dabbas_out = Math.max(0, Number(cleanPatch.dabbas_out));
+    }
 
     if (!isSupabaseConfigured) {
       const db = readLocal();
@@ -337,7 +370,14 @@ export const dataService = {
       .select()
       .single();
     if (error) throw error;
-    return { ...data, meal_rate: Number(data.meal_rate), dabbas_out: Number(data.dabbas_out || 0) };
+    return {
+      ...data,
+      meal_rate: Number(data.meal_rate),
+      default_tiffins: Math.max(1, Number(data.default_tiffins || 1)),
+      preferred_time: data.preferred_time || '',
+      opening_balance: Math.max(0, Number(data.opening_balance || 0)),
+      dabbas_out: Number(data.dabbas_out || 0),
+    };
   },
 
   async deleteCustomer(id) {

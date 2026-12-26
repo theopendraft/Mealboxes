@@ -5,10 +5,12 @@ import {
   Check,
   X,
   Plus,
+  Minus,
   SlidersHorizontal,
   Sun,
   Moon,
-  Package,
+  Clock,
+  IndianRupee,
 } from 'lucide-react';
 import { formatINR, formatReadableDate, shiftDateISO } from '../lib/helpers';
 
@@ -19,10 +21,14 @@ export default function OrdersTab({
   onChangeSlot,
   customers,
   orders,
+  ledgers,
   settings,
   onMarkStatus,
+  onQuickQtyChange,
+  onMarkOrderPaid,
   onOpenExtra,
   onOpenQuickOrder,
+  onOpenCustomer,
 }) {
   const slotOrdersMap = useMemo(() => {
     const map = new Map();
@@ -63,9 +69,9 @@ export default function OrdersTab({
     let deliveredBoxes = 0;
     let slotRevenue = 0;
 
-    visibleRows.forEach(({ order }) => {
+    visibleRows.forEach(({ customer, order }) => {
       const status = order?.status || 'pending';
-      const qty = order?.quantity || 1;
+      const qty = order ? Number(order.quantity || 1) : Number(customer.default_tiffins || 1);
       if (status !== 'skipped') {
         plannedBoxes += qty;
       }
@@ -97,7 +103,7 @@ export default function OrdersTab({
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <span className="text-sm font-bold text-stone-900">{formatReadableDate(dateISO)}</span>
+          <span className="text-sm font-extrabold text-stone-900">{formatReadableDate(dateISO)}</span>
           <button
             type="button"
             onClick={() => onChangeDate(shiftDateISO(dateISO, 1))}
@@ -157,7 +163,7 @@ export default function OrdersTab({
 
       {/* Section Header + Quick Order */}
       <div className="flex items-center justify-between pt-1">
-        <h2 className="text-sm font-bold text-stone-700">
+        <h2 className="text-sm font-extrabold text-stone-800">
           {mealSlot === 'lunch' ? 'Lunch' : 'Dinner'} List ({visibleRows.length})
         </h2>
         <button
@@ -184,17 +190,23 @@ export default function OrdersTab({
         <div className="space-y-2.5">
           {visibleRows.map(({ customer, order }) => {
             const status = order?.status || 'pending';
-            const qty = order?.quantity || 1;
-            const total = order ? order.total_amount : customer.meal_rate;
+            const defaultQty = Math.max(1, Number(customer.default_tiffins || 1));
+            const qty = order ? Number(order.quantity || 1) : defaultQty;
+            const unitPrice = order ? Number(order.unit_price) : Number(customer.meal_rate);
+            const total = order ? Number(order.total_amount) : qty * unitPrice;
             const isDelivered = status === 'delivered';
             const isSkipped = status === 'skipped';
+
+            const payInfo = order ? ledgers[customer.id]?.orderPaymentMap?.[order.id] : null;
+            const isOrderPaid = payInfo?.status === 'paid';
+            const unpaidAmt = payInfo?.unpaidAmount ?? total;
 
             return (
               <div
                 key={customer.id}
                 className={`rounded-2xl p-3.5 border transition ${
                   isDelivered
-                    ? 'bg-emerald-50/60 border-emerald-200'
+                    ? 'bg-emerald-50/50 border-emerald-200'
                     : isSkipped
                     ? 'bg-stone-100/80 border-stone-200 opacity-70'
                     : 'bg-white border-stone-200/90 shadow-sm'
@@ -202,10 +214,14 @@ export default function OrdersTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-bold text-stone-900 truncate">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => onOpenCustomer(customer)}
+                        className="text-base font-extrabold text-stone-900 hover:text-orange-600 truncate text-left"
+                      >
                         {customer.name}
-                      </h3>
+                      </button>
                       <span
                         className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                           customer.billing_type === 'weekly'
@@ -213,15 +229,27 @@ export default function OrdersTab({
                             : 'bg-sky-100 text-sky-700'
                         }`}
                       >
-                        {customer.billing_type === 'weekly' ? 'Weekly' : 'Per-Meal'}
+                        {customer.billing_type === 'weekly' ? 'Regular' : 'Occasional'}
                       </span>
+                      {isDelivered && (
+                        <span
+                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                            isOrderPaid
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {isOrderPaid ? 'Paid' : 'Unpaid'}
+                        </span>
+                      )}
                     </div>
+
                     <div className="flex items-center gap-2 text-xs text-stone-500 mt-0.5 flex-wrap">
                       {customer.location && <span>{customer.location}</span>}
-                      {customer.dabbas_out > 0 && (
-                        <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
-                          <Package className="w-3 h-3" />
-                          {customer.dabbas_out} box
+                      {customer.preferred_time && (
+                        <span className="inline-flex items-center gap-1 text-stone-600 font-semibold">
+                          <Clock className="w-3 h-3 text-orange-500" />
+                          {customer.preferred_time}
                         </span>
                       )}
                       {order?.extra_note && (
@@ -230,22 +258,44 @@ export default function OrdersTab({
                     </div>
                   </div>
 
+                  {/* Right side: Price + inline Qty stepper */}
                   <div className="text-right shrink-0">
                     <p className="text-base font-extrabold text-stone-900">
                       {isSkipped ? '₹0' : formatINR(total)}
                     </p>
-                    {qty > 1 && !isSkipped && (
-                      <span className="text-[11px] font-bold text-orange-600">{qty} boxes</span>
+                    {!isSkipped && (
+                      <div className="inline-flex items-center gap-1 mt-1 bg-white border border-stone-200 rounded-lg p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onQuickQtyChange(customer, order, Math.max(1, qty - 1))}
+                          disabled={qty <= 1}
+                          className="w-5 h-5 rounded flex items-center justify-center text-stone-600 hover:bg-stone-100 disabled:opacity-30"
+                          aria-label="Decrease tiffins"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-[11px] font-extrabold text-stone-800 px-1">
+                          {qty} {qty > 1 ? 'tiffins' : 'tiffin'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onQuickQtyChange(customer, order, qty + 1)}
+                          className="w-5 h-5 rounded flex items-center justify-center text-orange-600 hover:bg-orange-50"
+                          aria-label="Increase tiffins"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
 
                 {/* One-Tap Action Row */}
-                <div className="grid grid-cols-12 gap-2 mt-3">
+                <div className="flex items-center gap-2 mt-3">
                   <button
                     type="button"
                     onClick={() => onMarkStatus(customer, order, isDelivered ? 'pending' : 'delivered')}
-                    className={`col-span-6 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
+                    className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
                       isDelivered
                         ? 'bg-emerald-600 text-white shadow-sm'
                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
@@ -255,26 +305,37 @@ export default function OrdersTab({
                     {isDelivered ? 'Delivered' : 'Mark Delivered'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onMarkStatus(customer, order, isSkipped ? 'pending' : 'skipped')}
-                    className={`col-span-3 flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
-                      isSkipped
-                        ? 'bg-stone-600 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    Skip
-                  </button>
+                  {isDelivered && !isOrderPaid ? (
+                    <button
+                      type="button"
+                      onClick={() => onMarkOrderPaid(customer, order, unpaidAmt)}
+                      className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-stone-900 text-white hover:bg-stone-800 inline-flex items-center gap-1 active:scale-[0.98]"
+                    >
+                      <IndianRupee className="w-3.5 h-3.5" />
+                      Paid
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onMarkStatus(customer, order, isSkipped ? 'pending' : 'skipped')}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition active:scale-[0.98] ${
+                        isSkipped
+                          ? 'bg-stone-600 text-white'
+                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Skip
+                    </button>
+                  )}
 
                   <button
                     type="button"
                     onClick={() => onOpenExtra(customer, order)}
-                    className="col-span-3 flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs font-bold bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 active:scale-[0.98]"
+                    className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 active:scale-[0.98]"
+                    aria-label="Extras"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    Extra
+                    <SlidersHorizontal className="w-4 h-4" />
                   </button>
                 </div>
               </div>
